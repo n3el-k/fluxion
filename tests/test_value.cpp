@@ -152,3 +152,87 @@ TEST_CASE("backward on a leaf sets its own gradient to 1", "[value][grad]") {
     x.backward();
     REQUIRE(x.getGrad() == 1.0);
 }
+
+// ---- backward() through a whole graph ----
+// Expected gradients were worked out by hand.
+
+namespace {
+    // p is a local variable here, so only q's inputs keep its node alive.
+    Value makeQ(const Value& x, const Value& y) {
+        Value p = x + y;
+        return p * x;
+    }
+}
+
+TEST_CASE("backward when a is used by both c and d", "[value][grad][graph]") {
+    Value a(2.0);
+    Value b(3.0);
+    Value c = a * b;
+    Value d = c + a;
+    d.backward();
+    CHECK(d.getGrad() == 1.0);
+    CHECK(c.getGrad() == 1.0);
+    CHECK(b.getGrad() == 2.0);
+    CHECK(a.getGrad() == 4.0);
+}
+
+TEST_CASE("backward when x is used by both p and q", "[value][grad][graph]") {
+    Value x(3.0);
+    Value y(4.0);
+    Value p = x + y;
+    Value q = p * x;
+    q.backward();
+    CHECK(q.getGrad() == 1.0);
+    CHECK(p.getGrad() == 3.0);
+    CHECK(y.getGrad() == 3.0);
+    CHECK(x.getGrad() == 10.0);
+}
+
+// The next two differ only in the order of d's inputs. Both must wait until
+// b's gradient is complete before b passes it on.
+TEST_CASE("backward waits for every user, d = b + c", "[value][grad][graph]") {
+    Value a(1.0);
+    Value b = a + 1.0;
+    Value c = b + b;
+    Value d = b + c;
+    d.backward();
+    CHECK(d.getGrad() == 1.0);
+    CHECK(c.getGrad() == 1.0);
+    CHECK(b.getGrad() == 3.0);
+    CHECK(a.getGrad() == 3.0);
+}
+
+TEST_CASE("backward waits for every user, d = c + b", "[value][grad][graph]") {
+    Value a(1.0);
+    Value b = a + 1.0;
+    Value c = b + b;
+    Value d = c + b;
+    d.backward();
+    CHECK(d.getGrad() == 1.0);
+    CHECK(c.getGrad() == 1.0);
+    CHECK(b.getGrad() == 3.0);
+    CHECK(a.getGrad() == 3.0);
+}
+
+TEST_CASE("backward works after an inner variable is gone", "[value][grad][graph]") {
+    Value x(3.0);
+    Value y(4.0);
+    Value q = makeQ(x, y);
+    q.backward();
+    CHECK(q.getGrad() == 1.0);
+    CHECK(y.getGrad() == 3.0);
+    CHECK(x.getGrad() == 10.0);
+}
+
+TEST_CASE("a second backward resets instead of accumulating", "[value][grad][graph]") {
+    Value x(3.0);
+    Value y(4.0);
+    Value p = x + y;
+    Value q = p * x;
+    q.backward();
+    q.backward();
+    CHECK(q.getGrad() == 1.0);
+    CHECK(p.getGrad() == 3.0);
+    CHECK(y.getGrad() == 3.0);
+    CHECK(x.getGrad() == 10.0);
+}
