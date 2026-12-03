@@ -1,5 +1,8 @@
 #include <fluxion/value.h>
 
+#include <unordered_set>
+#include <ranges>
+
 namespace fluxion {
 
     Value operator+(const Value& v1, const Value& v2) {
@@ -23,20 +26,50 @@ namespace fluxion {
         return out;
     }
 
+    namespace {
+
+        void passGradient(Node* node) {
+
+            switch (node->operation) {
+                case Operation::leaf:
+                    break;
+                case Operation::add:
+                    node->inputs[0]->gradient += node->gradient;
+                    node->inputs[1]->gradient += node->gradient;
+                    break;
+                case Operation::mult:
+                    node->inputs[0]->gradient += node->gradient * node->inputs[1]->value;
+                    node->inputs[1]->gradient += node->gradient * node->inputs[0]->value;
+                    break;
+            }
+        }
+
+        void visit(Node* node, std::unordered_set<Node*>& set, std::vector<Node*>& list) {
+            if (set.contains(node)) return;
+
+            set.insert(node);
+            for (const std::shared_ptr<Node>& input : node->inputs) {
+                visit(input.get(), set, list);
+            }
+            list.push_back(node);
+        }
+
+    }
+
     void Value::backward()
     {
-        ptr->gradient = 1;
-        if (ptr->operation == Operation::add) {
-            // input[0] grad += c's gradient
-            ptr->inputs[0]->gradient += ptr->gradient;
-            ptr->inputs[1]->gradient += ptr->gradient;
-
-        }  
+        std::unordered_set<Node*> set {};
+        std::vector<Node*> list {};
+        visit(ptr.get(), set, list);
         
-        else if (ptr->operation == Operation::mult) {
-            // input[0] grad += c gradient * value input[1]
-            ptr->inputs[0]->gradient += ptr->gradient * ptr->inputs[1]->value;
-            ptr->inputs[1]->gradient += ptr->gradient * ptr->inputs[0]->value;
+        // Reset gradients 
+        for (auto* node : list) {
+            node->gradient = 0;
+        } 
+
+        ptr->gradient = 1;
+        for (auto* node : std::views::reverse(list) ) {
+            passGradient(node);
         }
     }
 }
