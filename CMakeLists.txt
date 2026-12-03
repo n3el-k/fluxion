@@ -26,15 +26,12 @@ endif()
 
 # ---- The library -------------------------------------------------------------
 # Headers go in include/fluxion/, sources in src/.
-# It's an INTERFACE (header-only) target for now because there are no .cpp files
-# yet. When you add your first src/*.cpp, change this to:
-#
-#   add_library(fluxion src/value.cpp)
-#   target_include_directories(fluxion PUBLIC include)
-#   target_link_libraries(fluxion PRIVATE fluxion_options)
-#
-add_library(fluxion INTERFACE)
-target_include_directories(fluxion INTERFACE include)
+# Add each new .cpp file to this list.
+add_library(fluxion
+  src/value.cpp
+)
+target_include_directories(fluxion PUBLIC include)
+target_link_libraries(fluxion PRIVATE fluxion_options)
 
 # ---- Tests -------------------------------------------------------------------
 option(FLUXION_BUILD_TESTS "Build the test suite" ON)

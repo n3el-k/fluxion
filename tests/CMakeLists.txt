@@ -1,6 +1,6 @@
 # Add each new test file to this list.
 add_executable(fluxion_tests
-  test_smoke.cpp
+  test_value.cpp
 )
 
 target_link_libraries(fluxion_tests PRIVATE
