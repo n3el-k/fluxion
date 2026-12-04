@@ -8,7 +8,9 @@ namespace fluxion {
     enum class Operation {
         add,
         mult,
-        leaf
+        leaf,
+        relu,
+        tanh
     };
 
     struct Node {
@@ -38,6 +40,8 @@ namespace fluxion {
 
         friend Value operator+(const Value& v1, const Value& v2);
         friend Value operator*(const Value& v1, const Value& v2);
+        friend Value relu(const Value& v);
+        friend Value tanh(const Value& v);
 
     private:
         std::shared_ptr<Node> ptr;
@@ -45,4 +49,7 @@ namespace fluxion {
 
     Value operator+(const Value& v1, const Value& v2);
     Value operator*(const Value& v1, const Value& v2);
+
+    Value relu(const Value& v);
+    Value tanh(const Value& v);
 }
