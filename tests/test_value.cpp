@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <fluxion/value.h>
 
@@ -235,4 +236,153 @@ TEST_CASE("a second backward resets instead of accumulating", "[value][grad][gra
     CHECK(p.getGrad() == 3.0);
     CHECK(y.getGrad() == 3.0);
     CHECK(x.getGrad() == 10.0);
+}
+
+// ---- relu ----
+// Expected values and gradients were worked out by hand.
+
+TEST_CASE("relu of a positive number", "[value][grad][relu]") {
+    Value x(3.0);
+    Value q = relu(x);
+    q.backward();
+    CHECK(q.getValue() == 3.0);
+    CHECK(q.getGrad() == 1.0);
+    CHECK(x.getGrad() == 1.0);
+}
+
+TEST_CASE("relu of a negative number", "[value][grad][relu]") {
+    Value x(-2.0);
+    Value q = relu(x);
+    q.backward();
+    CHECK(q.getValue() == 0.0);
+    CHECK(q.getGrad() == 1.0);
+    CHECK(x.getGrad() == 0.0);
+}
+
+// relu has a corner at 0. We chose 0 as its derivative there.
+TEST_CASE("relu of zero", "[value][grad][relu]") {
+    Value x(0.0);
+    Value q = relu(x);
+    q.backward();
+    CHECK(q.getValue() == 0.0);
+    CHECK(q.getGrad() == 1.0);
+    CHECK(x.getGrad() == 0.0);
+}
+
+TEST_CASE("relu passes gradient back through a positive product", "[value][grad][relu][graph]") {
+    Value x(2.0);
+    Value y(3.0);
+    Value q = relu(x * y);
+    q.backward();
+    CHECK(q.getValue() == 6.0);
+    CHECK(x.getGrad() == 3.0);
+    CHECK(y.getGrad() == 2.0);
+}
+
+TEST_CASE("relu blocks gradient from a negative product", "[value][grad][relu][graph]") {
+    Value x(-2.0);
+    Value y(3.0);
+    Value q = relu(x * y);
+    q.backward();
+    CHECK(q.getValue() == 0.0);
+    CHECK(x.getGrad() == 0.0);
+    CHECK(y.getGrad() == 0.0);
+}
+
+TEST_CASE("relu's input is also used directly", "[value][grad][relu][graph]") {
+    Value x(3.0);
+    Value q = relu(x) * x;
+    q.backward();
+    CHECK(q.getValue() == 9.0);
+    CHECK(x.getGrad() == 6.0);
+}
+
+// relu's own gradient is 4 here, so it must not just pass on 1.
+TEST_CASE("relu multiplies by its own gradient", "[value][grad][relu][graph]") {
+    Value x(3.0);
+    Value y(4.0);
+    Value q = relu(x) * y;
+    q.backward();
+    CHECK(q.getValue() == 12.0);
+    CHECK(x.getGrad() == 4.0);
+    CHECK(y.getGrad() == 3.0);
+}
+
+// x gets 1 directly from the +. relu must add 0, not overwrite it.
+TEST_CASE("relu keeps gradient from another path", "[value][grad][relu][graph]") {
+    Value x(-2.0);
+    Value q = relu(x) + x;
+    q.backward();
+    CHECK(q.getValue() == -2.0);
+    CHECK(x.getGrad() == 1.0);
+}
+
+// ---- tanh ----
+// Reference values come from Python's math.tanh, not from this library.
+
+using Catch::Matchers::WithinAbs;
+
+namespace {
+    constexpr double tol = 1e-12;
+}
+
+TEST_CASE("tanh of zero", "[value][grad][tanh]") {
+    Value x(0.0);
+    Value q = tanh(x);
+    q.backward();
+    CHECK(q.getValue() == 0.0);
+    CHECK(q.getGrad() == 1.0);
+    CHECK(x.getGrad() == 1.0);
+}
+
+TEST_CASE("tanh of a positive and a negative number", "[value][grad][tanh]") {
+    Value x(0.5);
+    Value q = tanh(x);
+    q.backward();
+    CHECK_THAT(q.getValue(), WithinAbs(0.46211715726000974, tol));
+    CHECK_THAT(x.getGrad(), WithinAbs(0.7864477329659274, tol));
+
+    Value y(-0.5);
+    Value r = tanh(y);
+    r.backward();
+    CHECK_THAT(r.getValue(), WithinAbs(-0.46211715726000974, tol));
+    CHECK_THAT(y.getGrad(), WithinAbs(0.7864477329659274, tol));
+}
+
+TEST_CASE("tanh is flat for large inputs", "[value][grad][tanh]") {
+    Value x(20.0);
+    Value q = tanh(x);
+    q.backward();
+    CHECK_THAT(q.getValue(), WithinAbs(1.0, tol));
+    CHECK_THAT(x.getGrad(), WithinAbs(0.0, tol));
+}
+
+TEST_CASE("tanh of a product", "[value][grad][tanh][graph]") {
+    Value x(0.5);
+    Value y(2.0);
+    Value q = tanh(x * y);
+    q.backward();
+    CHECK_THAT(q.getValue(), WithinAbs(0.7615941559557649, tol));
+    CHECK_THAT(x.getGrad(), WithinAbs(0.8399486832280523, tol));
+    CHECK_THAT(y.getGrad(), WithinAbs(0.20998717080701307, tol));
+}
+
+// tanh's own gradient is 4 here, so it must not just pass on its local.
+TEST_CASE("tanh multiplies by its own gradient", "[value][grad][tanh][graph]") {
+    Value x(0.5);
+    Value y(4.0);
+    Value q = tanh(x) * y;
+    q.backward();
+    CHECK_THAT(q.getValue(), WithinAbs(1.848468629040039, tol));
+    CHECK_THAT(x.getGrad(), WithinAbs(3.1457909318637096, tol));
+    CHECK_THAT(y.getGrad(), WithinAbs(0.46211715726000974, tol));
+}
+
+// x also gets 1 directly from the +, so tanh must add to it.
+TEST_CASE("tanh keeps gradient from another path", "[value][grad][tanh][graph]") {
+    Value x(0.5);
+    Value q = tanh(x) + x;
+    q.backward();
+    CHECK_THAT(q.getValue(), WithinAbs(0.9621171572600098, tol));
+    CHECK_THAT(x.getGrad(), WithinAbs(1.7864477329659274, tol));
 }

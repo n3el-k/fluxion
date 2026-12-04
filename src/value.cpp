@@ -2,6 +2,7 @@
 
 #include <unordered_set>
 #include <ranges>
+#include <cmath>
 
 namespace fluxion {
 
@@ -22,6 +23,23 @@ namespace fluxion {
         out.ptr->inputs.push_back(v2.ptr);
         out.ptr->operation = Operation::mult;
 
+        return out;
+    }
+
+    Value relu(const Value& v)
+    {
+        Value out { (v.getValue() <= 0) ? 0.0 : v.getValue() };
+        out.ptr->inputs.push_back(v.ptr);
+        out.ptr->operation = Operation::relu;
+        
+        return out;
+    }
+
+    Value tanh(const Value& v)
+    {
+        Value out { std::tanh(v.getValue()) };
+        out.ptr->inputs.push_back(v.ptr);
+        out.ptr->operation = Operation::tanh;
 
         return out;
     }
@@ -40,6 +58,14 @@ namespace fluxion {
                 case Operation::mult:
                     node->inputs[0]->gradient += node->gradient * node->inputs[1]->value;
                     node->inputs[1]->gradient += node->gradient * node->inputs[0]->value;
+                    break;
+                case Operation::relu:
+                    if (node->inputs[0]->value > 0) {
+                        node->inputs[0]->gradient += node->gradient;
+                    } // otherwise 0 * node->gradient = 0. 
+                    break;
+                case Operation::tanh:
+                    node->inputs[0]->gradient += node->gradient * (1-(node->value)*(node->value));
                     break;
             }
         }
