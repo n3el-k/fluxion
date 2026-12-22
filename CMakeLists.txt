@@ -31,6 +31,7 @@ endif()
 # Add each new .cpp file to this list.
 add_library(fluxion
   src/value.cpp
+  src/tensor.cpp
 )
 target_include_directories(fluxion PUBLIC include)
 target_link_libraries(fluxion PRIVATE fluxion_options)

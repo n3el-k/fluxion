@@ -1,0 +1,34 @@
+#pragma once
+
+#include <vector>
+#include <memory>
+#include <cstdint>
+
+#include "fluxion/storage.h"
+#include "fluxion/dtype.h"
+
+namespace fluxion {
+
+    class Tensor {
+    public:
+
+        explicit Tensor(const std::vector<std::int64_t>& shape, DType dtype = DType::float32);
+
+        const std::vector<std::int64_t>& shape() const { return shape_; }
+        const std::vector<std::int64_t>& stride() const { return stride_; }
+        DType dtype() const { return dtype_; }
+        std::int64_t numElem() const { return numElem_; }
+        std::int64_t offset() const { return offset_; }
+ 
+    private:
+
+        std::vector<std::int64_t> shape_;
+        std::int64_t numElem_ {};
+        std::vector<std::int64_t> stride_ {};
+        std::int64_t offset_ {};
+        
+        DType dtype_;
+
+        std::shared_ptr<Storage> storage_;
+    };
+}
