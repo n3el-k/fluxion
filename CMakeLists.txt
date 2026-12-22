@@ -15,7 +15,9 @@ endif()
 # ---- Shared compile settings (warnings + sanitizers) -------------------------
 # Linked into our own targets only, so Catch2 isn't built with -Wpedantic.
 add_library(fluxion_options INTERFACE)
-target_compile_options(fluxion_options INTERFACE -Wall -Wextra -Wpedantic)
+# -Wsign-conversion: warn on silent signed <-> unsigned conversions
+# (e.g. int64_t shape/stride values used as size_t byte counts).
+target_compile_options(fluxion_options INTERFACE -Wall -Wextra -Wpedantic -Wsign-conversion)
 
 option(FLUXION_SANITIZE "Use ASan + UBSan in Debug builds" ON)
 if(FLUXION_SANITIZE)

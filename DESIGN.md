@@ -59,11 +59,7 @@ By trying to find gradient of the output (the node where backward() is called) w
      3. All allocation goes through Storage. We never call new directly, so we can replace with Metal or Cuda.
 
 ### Storage vs Tensor
-<!-- What does Storage hold? What does Tensor hold?
-     Does a Tensor own its Storage or share it? What must be true so a view
-     and the original see the same bytes? Who frees the memory, and when? -->
-
-    Storage is a contigious array in RAM that holds the data. A tensor points to that storage, and holds the information on how to use it. This includes memory offset, dtype, strides and shape. The tensor does not own its storage, it shares it. Multiple tensors can point to the same storage (this makes operations like slicing cheap.) It's a shared pointer, and when all shared pointers are deleted, the storage can be deleted.
+Storage is a block of untyped bytes on a device. It holds the bytes, their size in bytes, and the device they live on (see dtype and Backend). A tensor points to that storage, and holds the information on how to use it. This includes memory offset, dtype, strides and shape. Tensors share ownership of their storage. Multiple tensors can point to the same storage (this makes operations like slicing cheap.) It's a shared pointer, and when all shared pointers are deleted, the storage is freed.
 
 ### Shape, strides, offset
 
