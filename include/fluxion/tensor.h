@@ -17,6 +17,12 @@ namespace fluxion {
 
         explicit Tensor(const Dims& shape, DType dtype = DType::float32);
 
+        // Tensor creation
+        static Tensor fromData(const std::vector<float>& data, const Dims& shape);
+        static Tensor full(const Dims& shape, float value);
+        static Tensor ones(const Dims& shape);
+        static Tensor zeros(const Dims& shape);
+        
         float& at(const Dims& indices);
         float at(const Dims& indices) const;
 
@@ -36,6 +42,8 @@ namespace fluxion {
 
         std::int64_t position(const Dims& indices) const;
         void checkAccess(const Dims& indices) const;
+        float* storageStart();
+        const float* storageStart() const;
 
         Dims shape_;
         std::int64_t numElem_ {};

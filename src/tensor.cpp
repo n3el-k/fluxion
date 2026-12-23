@@ -2,6 +2,7 @@
 #include <memory>
 #include <string>
 #include <cstdint>
+#include <algorithm>
 #include <limits>
 #include <utility>
 
@@ -70,20 +71,47 @@ namespace fluxion {
             storage_ = std::make_shared<Storage>(static_cast<std::size_t>(nbytes));
         }
 
-        float &Tensor::at(const Dims& indices)
+        Tensor Tensor::fromData(const std::vector<float>& data, const Dims& shape)
+        {
+            Tensor out {shape};
+            if (static_cast<std::int64_t>(data.size()) != out.numElem_) {
+                throw ShapeError("Data size of " + std::to_string(data.size()) + 
+                " does not match number of elements " + std::to_string(out.numElem_));
+            }
+            std::copy(data.begin(), data.end(), out.storageStart());
+            return out;
+        }
+        
+        Tensor Tensor::full(const Dims &shape, float value)
+        {
+            Tensor out {shape};
+
+            std::fill_n(out.storageStart(), out.numElem_, value);
+            return out;
+        }
+
+        Tensor Tensor::ones(const Dims &shape)
+        {
+            return full(shape, 1.0f);
+        }
+
+        Tensor Tensor::zeros(const Dims &shape)
+        {
+            return Tensor{shape};
+        }
+
+        float &Tensor::at(const Dims &indices)
         {
             checkAccess(indices);
             std::int64_t pos = position(indices);
-            float* start = reinterpret_cast<float*>(storage_->data());
-            return start[pos];
+            return storageStart()[pos];
         }
 
         float Tensor::at(const Dims& indices) const
         {
             checkAccess(indices);
             std::int64_t pos = position(indices);
-            const float* start = reinterpret_cast<float*>(storage_->data());
-            return start[pos];
+            return storageStart()[pos];
         }
 
         Tensor Tensor::transpose(std::size_t a, std::size_t b) const
@@ -152,5 +180,14 @@ namespace fluxion {
                     throw IndexError("Invalid index given: " + std::to_string(indices[i]));
                 }
             }
+        }
+
+        const float* Tensor::storageStart() const
+        {
+            return reinterpret_cast<float*>(storage_->data());
+        }
+
+        float* Tensor::storageStart() {
+            return reinterpret_cast<float*>(storage_->data());
         }
 }
