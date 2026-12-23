@@ -148,3 +148,198 @@ TEST_CASE("a new Tensor is filled with zeros", "[tensor][at]") {
     REQUIRE(t.at({1, 0}) == 0.0f);
     REQUIRE(t.at({1, 1}) == 0.0f);
 }
+
+// t is 0 1 / 2 3 / 4 5, so its transpose reads 0 2 4 / 1 3 5.
+TEST_CASE("transpose swaps shape and strides", "[tensor][transpose]") {
+    Tensor t({3, 2});
+    t.at({0, 0}) = 0.0f;
+    t.at({0, 1}) = 1.0f;
+    t.at({1, 0}) = 2.0f;
+    t.at({1, 1}) = 3.0f;
+    t.at({2, 0}) = 4.0f;
+    t.at({2, 1}) = 5.0f;
+
+    const Tensor u = t.transpose(0, 1);
+
+    REQUIRE(u.shape() == Dims{2, 3});
+    REQUIRE(u.stride() == Dims{1, 2});
+    REQUIRE(u.offset() == 0);
+    REQUIRE(u.numElem() == 6);
+
+    REQUIRE(u.at({0, 0}) == 0.0f);
+    REQUIRE(u.at({0, 1}) == 2.0f);
+    REQUIRE(u.at({0, 2}) == 4.0f);
+    REQUIRE(u.at({1, 0}) == 1.0f);
+    REQUIRE(u.at({1, 1}) == 3.0f);
+    REQUIRE(u.at({1, 2}) == 5.0f);
+
+    // Bounds follow the new shape, not the old one.
+    REQUIRE_THROWS_AS(u.at({2, 1}), IndexError);
+
+    // The original is unchanged.
+    REQUIRE(t.shape() == Dims{3, 2});
+    REQUIRE(t.stride() == Dims{2, 1});
+}
+
+TEST_CASE("transpose shares storage with the original", "[tensor][transpose]") {
+    Tensor t({3, 2});
+    Tensor u = t.transpose(0, 1);
+
+    u.at({1, 2}) = 9.0f;
+    REQUIRE(t.at({2, 1}) == 9.0f);
+
+    t.at({1, 0}) = 4.0f;
+    REQUIRE(u.at({0, 1}) == 4.0f);
+}
+
+TEST_CASE("transposing twice restores shape and strides", "[tensor][transpose]") {
+    const Tensor t({3, 2});
+    const Tensor u = t.transpose(0, 1).transpose(0, 1);
+    REQUIRE(u.shape() == Dims{3, 2});
+    REQUIRE(u.stride() == Dims{2, 1});
+}
+
+TEST_CASE("transposing a dimension with itself changes nothing", "[tensor][transpose]") {
+    const Tensor t({3, 2});
+    const Tensor u = t.transpose(1, 1);
+    REQUIRE(u.shape() == Dims{3, 2});
+    REQUIRE(u.stride() == Dims{2, 1});
+}
+
+// (2, 3, 4) has strides (12, 4, 1). After transpose(0, 2), (3, 1, 0) is at
+// 3*1 + 1*4 + 0*12 = 7, which is (0, 1, 3) in the original: 0*12 + 1*4 + 3*1.
+TEST_CASE("transpose of a 3-D tensor leaves the middle dimension alone", "[tensor][transpose]") {
+    Tensor t({2, 3, 4});
+    t.at({0, 1, 3}) = 7.0f;
+
+    const Tensor u = t.transpose(0, 2);
+    REQUIRE(u.shape() == Dims{4, 3, 2});
+    REQUIRE(u.stride() == Dims{1, 4, 12});
+    REQUIRE(u.at({3, 1, 0}) == 7.0f);
+}
+
+TEST_CASE("transpose throws IndexError for a bad dimension", "[tensor][transpose]") {
+    const Tensor t({3, 2});
+    REQUIRE_THROWS_AS(t.transpose(0, 2), IndexError);
+    REQUIRE_THROWS_AS(t.transpose(2, 0), IndexError);
+    REQUIRE_THROWS_AS(t.transpose(5, 5), IndexError);
+
+    const Tensor scalar(Dims{});
+    REQUIRE_THROWS_AS(scalar.transpose(0, 0), IndexError);
+}
+
+// Contiguous: reading row by row walks through storage in order, with no gaps.
+TEST_CASE("a new Tensor is contiguous", "[tensor][contiguous]") {
+    REQUIRE(Tensor(Dims{2, 3, 4}).isContiguous());
+    REQUIRE(Tensor(Dims{2, 1, 3}).isContiguous());
+    REQUIRE(Tensor(Dims{}).isContiguous());
+    REQUIRE(Tensor(Dims{2, 0}).isContiguous());
+}
+
+TEST_CASE("transpose can make a Tensor non-contiguous", "[tensor][contiguous]") {
+    const Tensor t({3, 2});
+    const Tensor u = t.transpose(0, 1);
+    REQUIRE_FALSE(u.isContiguous());
+    REQUIRE(t.isContiguous());
+    REQUIRE(u.transpose(0, 1).isContiguous());
+}
+
+// The only index into a size-1 dimension is 0, so its stride never matters.
+TEST_CASE("size-1 dimensions don't affect contiguity", "[tensor][contiguous]") {
+    REQUIRE(Tensor(Dims{1, 3}).transpose(0, 1).isContiguous());
+
+    const Tensor t({2, 1, 3});
+    REQUIRE(t.transpose(0, 1).isContiguous());
+    // Shape (3, 1, 2), strides (1, 3, 3): dimensions 0 and 2 are out of order.
+    REQUIRE_FALSE(t.transpose(0, 2).isContiguous());
+}
+
+TEST_CASE("an empty Tensor is always contiguous", "[tensor][contiguous]") {
+    REQUIRE(Tensor(Dims{2, 0}).transpose(0, 1).isContiguous());
+
+    // Recomputing strides for (0, 4e9, 4e9) would overflow; this must not throw.
+    const Tensor t({4'000'000'000, 0, 4'000'000'000});
+    REQUIRE(t.transpose(0, 1).isContiguous());
+}
+
+// t is 0 1 2 / 3 4 5. As (3, 2) the same storage reads 0 1 / 2 3 / 4 5.
+TEST_CASE("view gives the same elements a new shape", "[tensor][view]") {
+    Tensor t({2, 3});
+    t.at({0, 0}) = 0.0f;
+    t.at({0, 1}) = 1.0f;
+    t.at({0, 2}) = 2.0f;
+    t.at({1, 0}) = 3.0f;
+    t.at({1, 1}) = 4.0f;
+    t.at({1, 2}) = 5.0f;
+
+    const Tensor u = t.view({3, 2});
+
+    REQUIRE(u.shape() == Dims{3, 2});
+    REQUIRE(u.stride() == Dims{2, 1});
+    REQUIRE(u.offset() == 0);
+    REQUIRE(u.numElem() == 6);
+
+    REQUIRE(u.at({0, 0}) == 0.0f);
+    REQUIRE(u.at({0, 1}) == 1.0f);
+    REQUIRE(u.at({1, 0}) == 2.0f);
+    REQUIRE(u.at({1, 1}) == 3.0f);
+    REQUIRE(u.at({2, 0}) == 4.0f);
+    REQUIRE(u.at({2, 1}) == 5.0f);
+
+    // The original is unchanged.
+    REQUIRE(t.shape() == Dims{2, 3});
+    REQUIRE(t.stride() == Dims{3, 1});
+}
+
+// (2, 0) in the view and (1, 1) in the original are both storage position 4.
+TEST_CASE("view shares storage with the original", "[tensor][view]") {
+    Tensor t({2, 3});
+    Tensor u = t.view({3, 2});
+    u.at({2, 0}) = 9.0f;
+    REQUIRE(t.at({1, 1}) == 9.0f);
+}
+
+TEST_CASE("view throws ShapeError when the element count differs", "[tensor][view]") {
+    const Tensor t({2, 3});
+    REQUIRE_THROWS_AS(t.view({4, 2}), ShapeError);
+    REQUIRE_THROWS_AS(t.view(Dims{}), ShapeError);
+    REQUIRE_THROWS_AS(t.view({4'000'000'000, 4'000'000'000}), ShapeError);
+    REQUIRE_THROWS_AS(Tensor(Dims{2, 0}).view(Dims{3}), ShapeError);
+}
+
+// -2 * -3 is 6, so the element count alone would not catch this.
+TEST_CASE("view throws ShapeError for negative sizes", "[tensor][view]") {
+    const Tensor t({2, 3});
+    REQUIRE_THROWS_AS(t.view({-2, -3}), ShapeError);
+}
+
+TEST_CASE("view of a non-contiguous Tensor throws ShapeError", "[tensor][view]") {
+    const Tensor u = Tensor(Dims{3, 2}).transpose(0, 1);
+    REQUIRE_THROWS_AS(u.view(Dims{6}), ShapeError);
+}
+
+TEST_CASE("view works on a transposed Tensor that is still contiguous", "[tensor][view]") {
+    Tensor t({1, 3});
+    t.at({0, 0}) = 1.0f;
+    t.at({0, 1}) = 2.0f;
+    t.at({0, 2}) = 3.0f;
+
+    const Tensor u = t.transpose(0, 1).view(Dims{3});
+    REQUIRE(u.shape() == Dims{3});
+    REQUIRE(u.stride() == Dims{1});
+    REQUIRE(u.at({0}) == 1.0f);
+    REQUIRE(u.at({1}) == 2.0f);
+    REQUIRE(u.at({2}) == 3.0f);
+}
+
+TEST_CASE("view works on 0-d and empty Tensors", "[tensor][view]") {
+    Tensor scalar(Dims{});
+    scalar.at({}) = 3.5f;
+    const Tensor u = scalar.view({1, 1});
+    REQUIRE(u.shape() == Dims{1, 1});
+    REQUIRE(u.at({0, 0}) == 3.5f);
+
+    const Tensor e = Tensor(Dims{2, 0}).view({0, 5});
+    REQUIRE(e.shape() == Dims{0, 5});
+    REQUIRE(e.numElem() == 0);
+}

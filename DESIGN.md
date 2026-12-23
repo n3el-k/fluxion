@@ -118,12 +118,12 @@ As described, views are another way to look at the storage buffer. No data moves
 **transpose:** `transpose(a, b)` swaps dimensions a and b: shape[a] and shape[b] swap, and stride[a] and stride[b] swap. The offset stays the same, because element (0, 0, ...) doesn't move.
 
 **Contiguous:** reading the tensor row by row walks through storage in order, with no jumps back and no gaps.
-- Check: recompute the strides from the shape with the backwards rule, and compare them to the tensor's actual strides. Contiguous if they're equal.
+- Check: recompute the strides from the shape with the backwards rule, and compare them to the tensor's actual strides. Contiguous if they're equal. Except: size-1 dimensions and empty tensors (will be contigious)
 - Example: `t` (shape (3, 2), strides (2, 1)) is contiguous. `t.transpose(0, 1)` (shape (2, 3), strides (1, 2)) is not, since the rule gives (3, 1) for shape (2, 3). It reads `0 2 4 1 3 5`.
 
-**reshape:** returns a view if the tensor is contiguous, and throws an error if it isn't. To reshape a non-contiguous tensor, call `contiguous()` first, which copies it into fresh storage.
+**view:** `view(shape)` returns a view with a new shape if the tensor is contiguous, and throws an error if it isn't. To change the shape of a non-contiguous tensor, call `contiguous()` first, which copies it into fresh storage.
 
-Why throw instead of silently copying: with a silent copy, writing into the result would change the original only when it happened to be contiguous. The same code would behave differently depending on memory layout. Throwing makes every copy visible in the code (same as PyTorch's `view()`).
+Why throw instead of silently copying: with a silent copy, writing into the result would change the original only when it happened to be contiguous. The same code would behave differently depending on memory layout. Throwing makes every copy visible in the code (same as PyTorch's `view()`, hence the name). A `reshape` that copies when needed, like PyTorch's, may come later: `contiguous()` if needed, then `view`.
 
 ### Element-wise ops
 
@@ -139,7 +139,7 @@ Looping over any number of dimensions: keep one index list, and step it like an 
 Stopping: count the elements visited, and stop when the counter equals numel (the number of elements = product of the shape).
 - Shape (2, 0): numel = 0, so the loop body never runs. Check the counter before the body, not after.
 - Shape `()` (a 0-d scalar): numel = 1 (product of no sizes), so it runs once, with an empty index list and position = offset.
-`out` is a fresh tensor: same shape as the inputs, new storage, strides computed with the backwards rule. So `out` is always contiguous, whatever the inputs' strides were, and the next op (or a reshape) can use it directly.
+`out` is a fresh tensor: same shape as the inputs, new storage, strides computed with the backwards rule. So `out` is always contiguous, whatever the inputs' strides were, and the next op (or a `view`) can use it directly.
 
 `a` and `b` must have exactly the same shape, otherwise it's a shape error. Broadcasting relaxes this in Milestone 2.
 
@@ -148,7 +148,7 @@ Rule: exceptions for caller mistakes, `assert` for internal bugs.
 
 - **Caller mistakes, so exceptions.** They can happen in a correct program with bad input, so they must be caught in Release builds too:
   - `a + b` with different shapes
-  - `reshape` on a non-contiguous tensor, or to a shape with a different number of elements
+  - `view` on a non-contiguous tensor, or to a shape with a different number of elements
   - an out-of-range index, e.g. `t[5, 0]` on a 3x2 tensor
   - an op getting an unsupported dtype
 - **Internal bugs, so `assert`.** If one fires, fluxion itself is wrong. Asserts are compiled out in Release (`NDEBUG`), so they cost nothing there:
@@ -159,7 +159,7 @@ Rule: exceptions for caller mistakes, `assert` for internal bugs.
 The future microcontroller runtime (no exceptions) is a separate codebase, so this doesn't affect it.
 
 Exception types are fluxion's own, each inheriting from a standard one. Tests can check for the exact error, and callers can still catch the standard type.
-- `fluxion::ShapeError : std::invalid_argument`: shape mismatch, bad reshape (including non-contiguous)
+- `fluxion::ShapeError : std::invalid_argument`: shape mismatch, bad `view` (including non-contiguous)
 - `fluxion::IndexError : std::out_of_range`: index out of range
 - `fluxion::DtypeError : std::invalid_argument`: unsupported dtype
 

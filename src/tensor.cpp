@@ -3,6 +3,7 @@
 #include <string>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 #include "fluxion/tensor.h"
 #include "fluxion/errors.h"
@@ -83,6 +84,49 @@ namespace fluxion {
             std::int64_t pos = position(indices);
             const float* start = reinterpret_cast<float*>(storage_->data());
             return start[pos];
+        }
+
+        Tensor Tensor::transpose(std::size_t a, std::size_t b) const
+        {
+            // Check that the input dims are valid
+            if (a >= shape_.size() || b >= shape_.size()) {
+                throw IndexError("Transpose dimension out of range");
+            }
+
+            Tensor out = *this;
+            std::swap(out.shape_[a], out.shape_[b]);
+            std::swap(out.stride_[a], out.stride_[b]);
+            return out;
+        }
+
+        Tensor Tensor::view(const std::vector<std::int64_t> &shape) const
+        {
+            // Perform checks
+            checkShape(shape);
+            if (!isContiguous()) {
+                throw ShapeError("Tensor is currently not contiguous. Can not create a new view");
+            }
+            if (calcNumElem(shape) != numElem_) {
+                throw ShapeError("Provided shape with: " + std::to_string(calcNumElem(shape)) + 
+                    " elements does not match number of elements currently in tensor " + std::to_string(numElem_));
+            }
+
+            Tensor out = *this;
+            out.shape_ = shape;
+            out.stride_ = calcStrides(out.shape_);
+            return out;
+        }
+        
+        bool Tensor::isContiguous() const
+        {
+            if (numElem_ == 0) return true;
+            auto expected_strides = calcStrides(shape_);
+            for (std::size_t i = 0; i < shape_.size(); ++i) {
+                if (shape_[i] == 1) continue; // only possible indices for dim is 0
+                if (stride_[i] != expected_strides[i]) return false;
+            }
+
+            return true;
         }
 
         std::int64_t Tensor::position(const std::vector<std::int64_t>& indices) const
