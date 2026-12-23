@@ -9,34 +9,37 @@
 
 namespace fluxion {
 
+    // A shape, a list of strides, or a list of indices: one entry per dimension.
+    using Dims = std::vector<std::int64_t>;
+
     class Tensor {
     public:
 
-        explicit Tensor(const std::vector<std::int64_t>& shape, DType dtype = DType::float32);
+        explicit Tensor(const Dims& shape, DType dtype = DType::float32);
 
-        float& at(const std::vector<std::int64_t>& indices);
-        float at(const std::vector<std::int64_t>& indices) const;
+        float& at(const Dims& indices);
+        float at(const Dims& indices) const;
 
         Tensor transpose(std::size_t a, std::size_t b) const;
-        Tensor view(const std::vector<std::int64_t>& shape) const;
+        Tensor view(const Dims& shape) const;
         
         bool isContiguous() const;
 
         // Getters
-        const std::vector<std::int64_t>& shape() const { return shape_; }
-        const std::vector<std::int64_t>& stride() const { return stride_; }
+        const Dims& shape() const { return shape_; }
+        const Dims& stride() const { return stride_; }
         std::int64_t numElem() const { return numElem_; }
         DType dtype() const { return dtype_; }
         std::int64_t offset() const { return offset_; }
  
     private:
 
-        std::int64_t position(const std::vector<std::int64_t>& indices) const;
-        void checkAccess(const std::vector<std::int64_t>& indices) const;
+        std::int64_t position(const Dims& indices) const;
+        void checkAccess(const Dims& indices) const;
 
-        std::vector<std::int64_t> shape_;
+        Dims shape_;
         std::int64_t numElem_ {};
-        std::vector<std::int64_t> stride_ {};
+        Dims stride_ {};
         std::int64_t offset_ {};
         
         DType dtype_;

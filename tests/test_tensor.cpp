@@ -9,12 +9,11 @@
 #include <fluxion/errors.h>
 #include <fluxion/tensor.h>
 
+using fluxion::Dims;
 using fluxion::DType;
 using fluxion::IndexError;
 using fluxion::ShapeError;
 using fluxion::Tensor;
-
-using Dims = std::vector<std::int64_t>;
 
 // Compile-time check: a shape must not silently turn into a Tensor.
 static_assert(!std::is_convertible_v<Dims, Tensor>);

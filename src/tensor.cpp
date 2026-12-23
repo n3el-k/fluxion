@@ -23,9 +23,9 @@ namespace {
         return a * b;
     }
 
-    std::vector<std::int64_t> calcStrides(const std::vector<std::int64_t>& shape) {
+    fluxion::Dims calcStrides(const fluxion::Dims& shape) {
         
-        std::vector<std::int64_t> strides (shape.size());
+        fluxion::Dims strides (shape.size());
 
         if (shape.size() == 0) { return strides; }
 
@@ -38,7 +38,7 @@ namespace {
         return strides;
     }
 
-    std::int64_t calcNumElem(const std::vector<std::int64_t>& shape) {
+    std::int64_t calcNumElem(const fluxion::Dims& shape) {
 
         std::int64_t num {1};
         for (std::int64_t dim : shape) {
@@ -47,7 +47,7 @@ namespace {
         return num;
     }
 
-    void checkShape(const std::vector<std::int64_t>& shape) {
+    void checkShape(const fluxion::Dims& shape) {
         
         for (auto dim : shape ) {
             if (dim < 0) {
@@ -59,7 +59,7 @@ namespace {
 
 namespace fluxion {
 
-    Tensor::Tensor(const std::vector<std::int64_t>& shape, DType dtype)
+    Tensor::Tensor(const Dims& shape, DType dtype)
         : shape_(shape), dtype_(dtype) {
 
             checkShape(shape);
@@ -70,7 +70,7 @@ namespace fluxion {
             storage_ = std::make_shared<Storage>(static_cast<std::size_t>(nbytes));
         }
 
-        float &Tensor::at(const std::vector<std::int64_t>& indices)
+        float &Tensor::at(const Dims& indices)
         {
             checkAccess(indices);
             std::int64_t pos = position(indices);
@@ -78,7 +78,7 @@ namespace fluxion {
             return start[pos];
         }
 
-        float Tensor::at(const std::vector<std::int64_t>& indices) const
+        float Tensor::at(const Dims& indices) const
         {
             checkAccess(indices);
             std::int64_t pos = position(indices);
@@ -99,7 +99,7 @@ namespace fluxion {
             return out;
         }
 
-        Tensor Tensor::view(const std::vector<std::int64_t> &shape) const
+        Tensor Tensor::view(const Dims &shape) const
         {
             // Perform checks
             checkShape(shape);
@@ -129,7 +129,7 @@ namespace fluxion {
             return true;
         }
 
-        std::int64_t Tensor::position(const std::vector<std::int64_t>& indices) const
+        std::int64_t Tensor::position(const Dims& indices) const
         {
             std::int64_t idx {offset_};
             for (std::size_t i = 0; i < indices.size(); ++i) {
@@ -138,7 +138,7 @@ namespace fluxion {
             return idx;
         }
 
-        void Tensor::checkAccess(const std::vector<std::int64_t>& indices) const
+        void Tensor::checkAccess(const Dims& indices) const
         {
             // Confirm indices are valid
             if (indices.size() != shape_.size()) {
