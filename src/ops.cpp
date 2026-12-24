@@ -2,6 +2,7 @@
 #include "fluxion/errors.h"
 
 namespace {
+
     void step(fluxion::Dims& currIdx, const fluxion::Dims& shape) {
 
         for (std::size_t i = shape.size(); i >= 1; i--) {
@@ -22,31 +23,42 @@ namespace {
         }
         return idx;
     }
-}
 
-namespace fluxion {
-
-    Tensor add(const Tensor& a, const Tensor& b) {
-
+    fluxion::Tensor elementwise(const fluxion::Tensor& a, const fluxion::Tensor& b, auto operation) {
         if (a.shape() != b.shape()) {
-            throw ShapeError("Tensor shapes must match.");
+            throw fluxion::ShapeError("Tensor shapes must match.");
         }
 
-        Tensor out {a.shape()};
+        fluxion::Tensor out {a.shape()};
 
         const float* aStart = a.storageStart();
         const float* bStart = b.storageStart();
         float* oStart = out.storageStart();
 
-        Dims index(a.shape().size(), 0);
+        fluxion::Dims index(a.shape().size(), 0);
         for (std::int64_t n = 0; n < out.numElem(); ++n) {
             const std::int64_t aPos = position(a, index);
             const std::int64_t bPos = position(b, index);
             const std::int64_t oPos = position(out, index);
-            oStart[oPos] = aStart[aPos] + bStart[bPos];
+            oStart[oPos] = operation(aStart[aPos], bStart[bPos]);
             step(index, a.shape());
         }
         return out;
     }
+}
 
+namespace fluxion {
+
+    Tensor add(const Tensor& a, const Tensor& b) {
+        return elementwise(a, b, [](float x, float y){return x + y; });
+    }
+
+    Tensor sub(const Tensor &a, const Tensor &b)
+    {
+        return elementwise(a, b, [](float x, float y){return x - y; });
+    }
+    Tensor mul(const Tensor &a, const Tensor &b)
+    {
+        return elementwise(a, b, [](float x, float y){return x * y; });
+    }
 }

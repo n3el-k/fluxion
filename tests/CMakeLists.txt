@@ -4,6 +4,7 @@ add_executable(fluxion_tests
   test_types.cpp
   test_storage.cpp
   test_tensor.cpp
+  test_ops.cpp
 )
 
 target_link_libraries(fluxion_tests PRIVATE
