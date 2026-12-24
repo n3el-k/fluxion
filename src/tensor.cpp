@@ -156,6 +156,22 @@ namespace fluxion {
 
             return true;
         }
+        
+        const float* Tensor::storageStart() const
+        {
+            if (dtype_ != DType::float32) {
+                throw DTypeError("Invalid DType for tensor");
+            }
+            return reinterpret_cast<float*>(storage_->data());
+        }
+
+        float* Tensor::storageStart() {
+
+            if (dtype_ != DType::float32) {
+                throw DTypeError("Invalid DType for tensor");
+            }
+            return reinterpret_cast<float*>(storage_->data());
+        }
 
         std::int64_t Tensor::position(const Dims& indices) const
         {
@@ -172,22 +188,10 @@ namespace fluxion {
             if (indices.size() != shape_.size()) {
                 throw IndexError("Expected " + std::to_string(shape_.size()) + " indices, got " + std::to_string(indices.size()));
             }
-            if (dtype_ != DType::float32) {
-                throw DTypeError("Invalid DType for tensor");
-            }
             for (std::size_t i = 0; i < indices.size(); ++i) {
                 if (indices[i] >= shape_[i] || indices[i] < 0) {
                     throw IndexError("Invalid index given: " + std::to_string(indices[i]));
                 }
             }
-        }
-
-        const float* Tensor::storageStart() const
-        {
-            return reinterpret_cast<float*>(storage_->data());
-        }
-
-        float* Tensor::storageStart() {
-            return reinterpret_cast<float*>(storage_->data());
         }
 }

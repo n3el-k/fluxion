@@ -32,6 +32,7 @@ endif()
 add_library(fluxion
   src/value.cpp
   src/tensor.cpp
+  src/ops.cpp
 )
 target_include_directories(fluxion PUBLIC include)
 target_link_libraries(fluxion PRIVATE fluxion_options)

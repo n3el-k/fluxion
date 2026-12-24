@@ -37,13 +37,16 @@ namespace fluxion {
         std::int64_t numElem() const { return numElem_; }
         DType dtype() const { return dtype_; }
         std::int64_t offset() const { return offset_; }
- 
+
+        // Gives the start of the storage. Offset has to be applied.
+        // No bounds checking done
+        float* storageStart();
+        const float* storageStart() const;
+
     private:
 
         std::int64_t position(const Dims& indices) const;
         void checkAccess(const Dims& indices) const;
-        float* storageStart();
-        const float* storageStart() const;
 
         Dims shape_;
         std::int64_t numElem_ {};
