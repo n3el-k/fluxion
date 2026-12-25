@@ -342,3 +342,66 @@ TEST_CASE("view works on 0-d and empty Tensors", "[tensor][view]") {
     REQUIRE(e.shape() == Dims{0, 5});
     REQUIRE(e.numElem() == 0);
 }
+
+TEST_CASE("fromData fills the Tensor row by row", "[tensor][creation]") {
+    const Tensor t = Tensor::fromData({1, 2, 3, 4, 5, 6}, {2, 3});
+
+    REQUIRE(t.shape() == Dims{2, 3});
+    REQUIRE(t.stride() == Dims{3, 1});
+    REQUIRE(t.numElem() == 6);
+
+    REQUIRE(t.at({0, 0}) == 1.0f);
+    REQUIRE(t.at({0, 1}) == 2.0f);
+    REQUIRE(t.at({0, 2}) == 3.0f);
+    REQUIRE(t.at({1, 0}) == 4.0f);
+    REQUIRE(t.at({1, 1}) == 5.0f);
+    REQUIRE(t.at({1, 2}) == 6.0f);
+}
+
+TEST_CASE("fromData works on 0-d and empty Tensors", "[tensor][creation]") {
+    const Tensor scalar = Tensor::fromData({3.5f}, Dims{});
+    REQUIRE(scalar.shape() == Dims{});
+    REQUIRE(scalar.at({}) == 3.5f);
+
+    const Tensor empty = Tensor::fromData({}, {2, 0});
+    REQUIRE(empty.shape() == Dims{2, 0});
+    REQUIRE(empty.numElem() == 0);
+}
+
+TEST_CASE("fromData throws ShapeError when the data doesn't fit the shape", "[tensor][creation]") {
+    REQUIRE_THROWS_AS(Tensor::fromData({1, 2, 3, 4, 5}, {2, 3}), ShapeError);        // one too few
+    REQUIRE_THROWS_AS(Tensor::fromData({1, 2, 3, 4, 5, 6, 7}, {2, 3}), ShapeError);  // one too many
+    REQUIRE_THROWS_AS(Tensor::fromData({}, Dims{}), ShapeError);                     // 0-d needs one value
+}
+
+TEST_CASE("full, ones and zeros set every element", "[tensor][creation]") {
+    struct Case {
+        Tensor tensor;
+        float expected;
+    };
+    const std::vector<Case> cases = {
+        {Tensor::full({2, 3}, 2.5f), 2.5f},
+        {Tensor::ones({2, 3}), 1.0f},
+        {Tensor::zeros({2, 3}), 0.0f},
+    };
+
+    for (const Case& c : cases) {
+        CAPTURE(c.expected);
+        REQUIRE(c.tensor.shape() == Dims{2, 3});
+        REQUIRE(c.tensor.numElem() == 6);
+        for (std::int64_t i = 0; i < 2; ++i) {
+            for (std::int64_t j = 0; j < 3; ++j) {
+                CAPTURE(i, j);
+                REQUIRE(c.tensor.at({i, j}) == c.expected);
+            }
+        }
+    }
+}
+
+TEST_CASE("creation functions throw ShapeError for negative sizes", "[tensor][creation]") {
+    // -2 * -3 is 6, so the element count alone would not catch this.
+    REQUIRE_THROWS_AS(Tensor::fromData({1, 2, 3, 4, 5, 6}, {-2, -3}), ShapeError);
+    REQUIRE_THROWS_AS(Tensor::full({2, -3}, 1.0f), ShapeError);
+    REQUIRE_THROWS_AS(Tensor::ones({2, -3}), ShapeError);
+    REQUIRE_THROWS_AS(Tensor::zeros({2, -3}), ShapeError);
+}

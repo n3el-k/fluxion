@@ -121,9 +121,9 @@ As described, views are another way to look at the storage buffer. No data moves
 - Check: recompute the strides from the shape with the backwards rule, and compare them to the tensor's actual strides. Contiguous if they're equal. Except: size-1 dimensions and empty tensors (will be contigious)
 - Example: `t` (shape (3, 2), strides (2, 1)) is contiguous. `t.transpose(0, 1)` (shape (2, 3), strides (1, 2)) is not, since the rule gives (3, 1) for shape (2, 3). It reads `0 2 4 1 3 5`.
 
-**view:** `view(shape)` returns a view with a new shape if the tensor is contiguous, and throws an error if it isn't. To change the shape of a non-contiguous tensor, call `contiguous()` first, which copies it into fresh storage.
+**view:** `view(shape)` returns a view with a new shape if the tensor is contiguous, and throws an error if it isn't. There is no way to change the shape of a non-contiguous tensor yet (see `reshape` below).
 
-Why throw instead of silently copying: with a silent copy, writing into the result would change the original only when it happened to be contiguous. The same code would behave differently depending on memory layout. Throwing makes every copy visible in the code (same as PyTorch's `view()`, hence the name). A `reshape` that copies when needed, like PyTorch's, may come later: `contiguous()` if needed, then `view`.
+Why throw instead of silently copying: with a silent copy, writing into the result would change the original only when it happened to be contiguous. The same code would behave differently depending on memory layout. Throwing makes every copy visible in the code (same as PyTorch's `view()`, hence the name). A `reshape` that copies when needed, like PyTorch's, may come later, together with `contiguous()`, which copies a tensor into fresh storage in row-by-row order. `reshape` would call `contiguous()` if needed, then `view`. Neither is written yet.
 
 ### Element-wise ops
 
@@ -151,7 +151,7 @@ Rule: exceptions for caller mistakes, `assert` for internal bugs.
   - `view` on a non-contiguous tensor, or to a shape with a different number of elements
   - an out-of-range index, e.g. `t[5, 0]` on a 3x2 tensor
   - an op getting an unsupported dtype
-- **Internal bugs, so `assert`.** If one fires, fluxion itself is wrong. Asserts are compiled out in Release (`NDEBUG`), so they cost nothing there:
+- **Internal bugs, so `assert`.** If one fires, fluxion itself is wrong. Asserts are compiled out in Release (`NDEBUG`), so they cost nothing there. Planned, not in the code yet:
   - strides and shape have different lengths
   - a computed storage position falls outside the storage
 - Check caller input once, at the public function, then let the inner loops (like the element-wise odometer) run without checks.
@@ -161,7 +161,7 @@ The future microcontroller runtime (no exceptions) is a separate codebase, so th
 Exception types are fluxion's own, each inheriting from a standard one. Tests can check for the exact error, and callers can still catch the standard type.
 - `fluxion::ShapeError : std::invalid_argument`: shape mismatch, bad `view` (including non-contiguous)
 - `fluxion::IndexError : std::out_of_range`: index out of range
-- `fluxion::DtypeError : std::invalid_argument`: unsupported dtype
+- `fluxion::DTypeError : std::invalid_argument`: unsupported dtype
 
 ### Backend / device hook
 The device is recorded in Storage, like PyTorch. Storage has to free its own memory, and CPU and GPU memory are freed differently (`free` vs `cudaFree`). By then no tensor may be left to ask. A tensor gets its device from its storage.

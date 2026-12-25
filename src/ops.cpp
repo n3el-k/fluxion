@@ -28,8 +28,11 @@ namespace {
         if (a.shape() != b.shape()) {
             throw fluxion::ShapeError("Tensor shapes must match.");
         }
+        if (a.dtype() != b.dtype()) {
+            throw fluxion::DTypeError("Tensor types must match");
+        }
 
-        fluxion::Tensor out {a.shape()};
+        fluxion::Tensor out {a.shape(), a.dtype()};
 
         const float* aStart = a.storageStart();
         const float* bStart = b.storageStart();
@@ -60,5 +63,9 @@ namespace fluxion {
     Tensor mul(const Tensor &a, const Tensor &b)
     {
         return elementwise(a, b, [](float x, float y){return x * y; });
+    }
+
+    Tensor div(const Tensor& a, const Tensor& b) {
+        return elementwise(a, b, [](float x, float y){return x / y; });
     }
 }

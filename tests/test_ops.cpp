@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+#include <limits>
 #include <vector>
 
 #include <fluxion/errors.h>
@@ -8,6 +10,7 @@
 
 using fluxion::add;
 using fluxion::Dims;
+using fluxion::div;
 using fluxion::mul;
 using fluxion::ShapeError;
 using fluxion::sub;
@@ -100,7 +103,6 @@ TEST_CASE("ops on empty Tensors give an empty Tensor", "[ops]") {
     }
 }
 
-// These shapes stay invalid once broadcasting is added in Milestone 2.
 TEST_CASE("ops throw ShapeError when the shapes don't match", "[ops]") {
     const Tensor a = makeA();
     const Tensor sameCount = Tensor::ones({3, 2});
@@ -128,4 +130,54 @@ TEST_CASE("ops leave their inputs unchanged", "[ops]") {
 
     requireValues(a, {0, 1, 2, 3, 4, 5});
     requireValues(t, {0, 2, 4, 1, 3, 5});
+}
+
+// The div inputs are powers of two, so every finite result is exact and == is safe.
+
+TEST_CASE("div works element by element", "[ops]") {
+    const Tensor a = Tensor::fromData({1, 2, 4, 8, 16, 32}, {2, 3});
+    const Tensor b = Tensor::fromData({2, 2, 8, 2, 32, 4}, {2, 3});
+
+    requireValues(div(a, b), {0.5f, 1, 0.5f, 4, 0.5f, 8});
+    requireValues(div(b, a), {2, 1, 2, 0.25f, 2, 0.125f});
+}
+
+TEST_CASE("div follows strides and leaves its inputs unchanged", "[ops]") {
+    // [1 4 16]
+    // [2 8 32]
+    const Tensor u = Tensor::fromData({1, 2, 4, 8, 16, 32}, {3, 2}).transpose(0, 1);
+    // [2 8 16]
+    // [1 4 64]
+    const Tensor t = Tensor::fromData({2, 1, 8, 4, 16, 64}, {3, 2}).transpose(0, 1);
+
+    Tensor quotient = div(u, t);
+    requireValues(quotient, {0.5f, 0.5f, 1, 2, 2, 0.5f});
+
+    // Writing to the result also checks it has its own storage.
+    quotient.at({0, 0}) = 99.0f;
+    requireValues(u, {1, 4, 16, 2, 8, 32});
+    requireValues(t, {2, 8, 16, 1, 4, 64});
+}
+
+TEST_CASE("div works on 0-d Tensors", "[ops]") {
+    const Tensor out = div(Tensor::full(Dims{}, 7.0f), Tensor::full(Dims{}, 2.0f));
+
+    REQUIRE(out.shape() == Dims{});
+    REQUIRE(out.at({}) == 3.5f);
+}
+
+TEST_CASE("div on empty Tensors gives an empty Tensor", "[ops]") {
+    const Tensor out = div(Tensor(Dims{2, 0}), Tensor(Dims{2, 0}));
+
+    REQUIRE(out.shape() == Dims{2, 0});
+    REQUIRE(out.numElem() == 0);
+}
+
+TEST_CASE("div by zero gives inf or nan", "[ops]") {
+    const Tensor out = div(Tensor::fromData({1, -1, 0}, {3}), Tensor::zeros({3}));
+    const float inf = std::numeric_limits<float>::infinity();
+
+    REQUIRE(out.at({0}) == inf);
+    REQUIRE(out.at({1}) == -inf);
+    REQUIRE(std::isnan(out.at({2})));
 }
